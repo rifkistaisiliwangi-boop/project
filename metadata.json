@@ -1,0 +1,6 @@
+{
+  "name": "STAI Siliwangi Digital Campus",
+  "description": "One Campus, One Digital Academic System — Platform akademik digital terpadu STAI Siliwangi Bandung untuk manajemen mahasiswa, dosen, jadwal, absensi, verifikasi wajah, materi, tugas, nilai, uang kas bulanan, dan informasi kampus.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

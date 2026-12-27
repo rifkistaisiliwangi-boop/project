@@ -11,7 +11,7 @@ import {
   setDoc,
   where,
 } from 'firebase/firestore';
-import { Bell, LogOut, Moon, Sun, UserCircle2 } from 'lucide-react';
+import { Bell, LogOut, Menu, Moon, PanelBottom, PanelLeft, Sun, UserCircle2 } from 'lucide-react';
 import { auth, db, logOut } from './lib/firebase';
 import {
   CAMPUS_ASSETS,
@@ -48,6 +48,7 @@ import {
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthGate } from './components/AuthGate';
 import { BottomNav } from './components/BottomNav';
+import { Sidebar } from './components/Sidebar';
 import { InstallAppModal, OfflineIndicator } from './components/InstallAppModal';
 import { BandungClock } from './components/BandungClock';
 import { DashboardView } from './components/modules/DashboardView';
@@ -147,6 +148,24 @@ export default function App() {
   const [musicPlaylists, setMusicPlaylists] = useState<MusicPlaylistItem[]>([]);
   const [activePlayback, setActivePlayback] = useState<ActivePlaybackState | null>(null);
   const [installModalOpen, setInstallModalOpen] = useState(false);
+  const [navLayout, setNavLayout] = useState<'bottom' | 'sidebar'>(() => {
+    try {
+      return localStorage.getItem('stai_nav_layout') === 'sidebar' ? 'sidebar' : 'bottom';
+    } catch {
+      return 'bottom';
+    }
+  });
+  const [sidebarMobileOpen, setSidebarMobileOpen] = useState(false);
+
+  const toggleNavLayout = (next: 'bottom' | 'sidebar') => {
+    setNavLayout(next);
+    try {
+      localStorage.setItem('stai_nav_layout', next);
+    } catch {
+      // ignore storage quota errors
+    }
+    if (next === 'bottom') setSidebarMobileOpen(false);
+  };
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (u) => {
@@ -480,34 +499,96 @@ export default function App() {
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-[#08101E] text-slate-900 dark:text-slate-100">
+      <div className="min-h-screen flex bg-slate-50 dark:bg-[#08101E] text-slate-900 dark:text-slate-100">
+        {navLayout === 'sidebar' && (
+          <Sidebar
+            profile={profile}
+            effectiveRole={effectiveRole}
+            isActualSuperAdmin={isActualSuperAdmin}
+            onChangePreviewRole={(val) => {
+              setPreviewRole(val === 'SUPER_ADMIN' ? null : val);
+              setActiveTab('dashboard');
+            }}
+            activeTab={activeTab}
+            onSelectTab={(tab) => {
+              setAttendanceInitialTab(undefined);
+              setActiveTab(tab);
+            }}
+            unreadCount={unreadCount}
+            darkMode={darkMode}
+            onToggleTheme={() => setDarkMode((v) => !v)}
+            mobileOpen={sidebarMobileOpen}
+            onCloseMobile={() => setSidebarMobileOpen(false)}
+            onSignOut={() => void logOut()}
+            onOpenInstall={() => setInstallModalOpen(true)}
+            onSwitchToBottom={() => toggleNavLayout('bottom')}
+          />
+        )}
+
+        <div className="flex-1 min-w-0 flex flex-col">
         {/* Compact Persistent Top Header */}
-        <header className="sticky top-0 z-30 h-16 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3 bg-white/95 dark:bg-[#0F1A2E]/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
-          <button
-            onClick={() => setActiveTab('dashboard')}
-            className="flex items-center gap-3 min-w-0 text-left"
-          >
-            {!logoError ? (
-              <img
-                src={CAMPUS_ASSETS.emblem}
-                alt="Logo Resmi STAI Siliwangi Bandung"
-                onError={() => setLogoError(true)}
-                className="w-10 h-10 rounded-lg object-contain bg-white p-0.5 border border-slate-200 dark:border-slate-700 shrink-0"
-              />
-            ) : (
-              <div className="w-10 h-10 rounded-lg bg-[#0F2342] text-[#D4B04C] flex items-center justify-center font-bold text-sm shrink-0">
-                SS
-              </div>
-            )}
-            <div className="min-w-0">
-              <p className="font-bold text-sm sm:text-base text-slate-900 dark:text-white leading-tight truncate">
-                STAI Siliwangi
-              </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight truncate">
-                Digital Campus · {roleLabelId(effectiveRole, profile.adminType)}
-              </p>
+        <header className="sticky top-0 z-30 h-16 px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-3 bg-white/95 dark:bg-[#0F1A2E]/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            {/* Switch posisi menu (kiri atas) */}
+            <div className="flex items-center gap-1 shrink-0">
+              {navLayout === 'sidebar' && (
+                <button
+                  type="button"
+                  onClick={() => setSidebarMobileOpen(true)}
+                  aria-label="Buka menu samping"
+                  title="Buka menu samping"
+                  className="lg:hidden p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  <Menu className="w-4 h-4" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => toggleNavLayout(navLayout === 'bottom' ? 'sidebar' : 'bottom')}
+                aria-label={navLayout === 'bottom' ? 'Pindah menu ke samping kiri' : 'Pindah menu ke bawah'}
+                title={navLayout === 'bottom' ? 'Pindah menu ke samping kiri' : 'Pindah menu ke bawah'}
+                className="inline-flex items-center gap-1.5 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 text-[11px] font-semibold text-[#0F2342] dark:text-[#D4B04C] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap"
+              >
+                {navLayout === 'bottom' ? (
+                  <>
+                    <PanelLeft className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Menu Kiri</span>
+                  </>
+                ) : (
+                  <>
+                    <PanelBottom className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Menu Bawah</span>
+                  </>
+                )}
+              </button>
             </div>
-          </button>
+
+            <button
+              onClick={() => setActiveTab('dashboard')}
+              className="flex items-center gap-2.5 min-w-0 text-left"
+            >
+              {!logoError ? (
+                <img
+                  src={CAMPUS_ASSETS.emblem}
+                  alt="Logo Resmi STAI Siliwangi Bandung"
+                  onError={() => setLogoError(true)}
+                  className="w-9 h-9 rounded-lg object-contain bg-white p-0.5 border border-slate-200 dark:border-slate-700 shrink-0"
+                />
+              ) : (
+                <div className="w-9 h-9 rounded-lg bg-[#0F2342] text-[#D4B04C] flex items-center justify-center font-bold text-sm shrink-0">
+                  SS
+                </div>
+              )}
+              <div className="min-w-0">
+                <p className="font-bold text-sm sm:text-base text-slate-900 dark:text-white leading-tight truncate">
+                  STAI Siliwangi
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight truncate">
+                  Digital Campus · {roleLabelId(effectiveRole, profile.adminType)}
+                </p>
+              </div>
+            </button>
+          </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <div className="hidden md:block">
@@ -569,8 +650,8 @@ export default function App() {
           </div>
         </header>
 
-        {/* Main Workspace (padded at bottom for persistent BottomNav) */}
-        <main className={`flex-1 px-4 sm:px-6 lg:px-8 py-6 max-w-[1320px] w-full mx-auto ${activePlayback ? 'pb-40' : 'pb-24'}`}>
+        {/* Main Workspace (padded at bottom when BottomNav is active) */}
+        <main className={`flex-1 px-4 sm:px-6 lg:px-8 py-6 max-w-[1320px] w-full mx-auto ${navLayout === 'bottom' ? (activePlayback ? 'pb-40' : 'pb-24') : (activePlayback ? 'pb-28' : 'pb-8')}`}>
           {dataError && (
             <div className="mb-5 p-3.5 rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
               {dataError}
@@ -800,27 +881,30 @@ export default function App() {
           />
         )}
 
-        {/* Persistent Bottom Navigation Bar */}
-        <BottomNav
-          profile={profile}
-          effectiveRole={effectiveRole}
-          activeTab={activeTab}
-          unreadCount={unreadCount}
-          darkMode={darkMode}
-          onSelectTab={(tab) => {
-            setAttendanceInitialTab(undefined);
-            setActiveTab(tab);
-          }}
-          onToggleTheme={() => setDarkMode((v) => !v)}
-          onSignOut={() => void logOut()}
-          onOpenInstall={() => setInstallModalOpen(true)}
-        />
+        {/* Persistent Bottom Navigation Bar (when user chooses bottom layout) */}
+        {navLayout === 'bottom' && (
+          <BottomNav
+            profile={profile}
+            effectiveRole={effectiveRole}
+            activeTab={activeTab}
+            unreadCount={unreadCount}
+            darkMode={darkMode}
+            onSelectTab={(tab) => {
+              setAttendanceInitialTab(undefined);
+              setActiveTab(tab);
+            }}
+            onToggleTheme={() => setDarkMode((v) => !v)}
+            onSignOut={() => void logOut()}
+            onOpenInstall={() => setInstallModalOpen(true)}
+          />
+        )}
 
         <InstallAppModal
           open={installModalOpen}
           onClose={() => setInstallModalOpen(false)}
         />
         <OfflineIndicator />
+        </div>
       </div>
     </ErrorBoundary>
   );

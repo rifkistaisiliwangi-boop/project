@@ -5,6 +5,7 @@ import {
   BookOpen,
   Calendar,
   CalendarDays,
+  CircleDashed,
   ClipboardCheck,
   Download,
   FileText,
@@ -13,8 +14,10 @@ import {
   LayoutDashboard,
   LogOut,
   Megaphone,
+  MessageSquare,
   Moon,
   Music2,
+  PanelBottom,
   Settings,
   Shield,
   Sun,
@@ -40,6 +43,7 @@ interface SidebarProps {
   onCloseMobile: () => void;
   onSignOut: () => void;
   onOpenInstall?: () => void;
+  onSwitchToBottom?: () => void;
 }
 
 interface NavItem {
@@ -50,21 +54,24 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['SUPER_ADMIN', 'ADMIN', 'DOSEN', 'MAHASISWA'] },
-  { id: 'manajemen_admin', label: 'Manajemen Admin', icon: Shield, roles: ['SUPER_ADMIN', 'ADMIN'] },
-  { id: 'akademik_master', label: 'Data Akademik', icon: Users, roles: ['SUPER_ADMIN', 'ADMIN'] },
+  { id: 'dashboard', label: 'Beranda', icon: LayoutDashboard, roles: ['SUPER_ADMIN', 'ADMIN', 'DOSEN', 'MAHASISWA'] },
   { id: 'jadwal', label: 'Jadwal Kuliah', icon: CalendarDays, roles: ['SUPER_ADMIN', 'ADMIN', 'DOSEN', 'MAHASISWA'] },
+  { id: 'connect', label: 'Connect', icon: MessageSquare, roles: ['SUPER_ADMIN', 'ADMIN', 'DOSEN', 'MAHASISWA'] },
+  { id: 'status', label: 'Status', icon: CircleDashed, roles: ['SUPER_ADMIN', 'ADMIN', 'DOSEN', 'MAHASISWA'] },
   { id: 'kalender', label: 'Kalender', icon: Calendar, roles: ['SUPER_ADMIN', 'ADMIN', 'DOSEN', 'MAHASISWA'] },
   { id: 'absensi', label: 'Absensi Digital', icon: ClipboardCheck, roles: ['SUPER_ADMIN', 'ADMIN', 'DOSEN', 'MAHASISWA'] },
   { id: 'materi', label: 'Materi Kuliah', icon: BookOpen, roles: ['SUPER_ADMIN', 'ADMIN', 'DOSEN', 'MAHASISWA'] },
   { id: 'tugas', label: 'Tugas', icon: FileText, roles: ['SUPER_ADMIN', 'ADMIN', 'DOSEN', 'MAHASISWA'] },
   { id: 'nilai', label: 'Nilai Akademik', icon: Award, roles: ['SUPER_ADMIN', 'ADMIN', 'DOSEN', 'MAHASISWA'] },
   { id: 'uang_kas', label: 'Uang Kas', icon: Wallet, roles: ['SUPER_ADMIN', 'ADMIN', 'MAHASISWA'] },
-  { id: 'info', label: 'Info Terbaru', icon: Megaphone, roles: ['SUPER_ADMIN', 'ADMIN', 'DOSEN', 'MAHASISWA'] },
+  { id: 'info', label: 'Info Kampus', icon: Megaphone, roles: ['SUPER_ADMIN', 'ADMIN', 'DOSEN', 'MAHASISWA'] },
+  { id: 'organisasi', label: 'Organisasi Kelas', icon: Users, roles: ['SUPER_ADMIN', 'ADMIN', 'DOSEN', 'MAHASISWA'] },
   { id: 'musik', label: 'Musik Kampus', icon: Music2, roles: ['SUPER_ADMIN', 'ADMIN', 'DOSEN', 'MAHASISWA'] },
   { id: 'minigame', label: 'Mini Game', icon: Gamepad2, roles: ['SUPER_ADMIN', 'ADMIN', 'DOSEN', 'MAHASISWA'] },
   { id: 'notifikasi', label: 'Notifikasi', icon: Bell, roles: ['SUPER_ADMIN', 'ADMIN', 'DOSEN', 'MAHASISWA'] },
   { id: 'profil', label: 'Profil & Pengaturan', icon: Settings, roles: ['SUPER_ADMIN', 'ADMIN', 'DOSEN', 'MAHASISWA'] },
+  { id: 'akademik_master', label: 'Data Akademik', icon: Users, roles: ['SUPER_ADMIN', 'ADMIN'] },
+  { id: 'manajemen_admin', label: 'Manajemen Admin', icon: Shield, roles: ['SUPER_ADMIN', 'ADMIN'] },
 ];
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -81,6 +88,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onCloseMobile,
   onSignOut,
   onOpenInstall,
+  onSwitchToBottom,
 }) => {
   const [emblemErr, setEmblemErr] = useState(false);
   const { isInstalled } = usePWAInstall();
@@ -192,6 +200,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </p>
           </div>
         </div>
+        {onSwitchToBottom && (
+          <button
+            type="button"
+            onClick={() => {
+              onCloseMobile();
+              onSwitchToBottom();
+            }}
+            className="w-full py-2 px-3 rounded-lg bg-white/8 hover:bg-white/15 border border-white/10 text-xs font-medium text-slate-100 flex items-center justify-center gap-1.5 transition-colors"
+          >
+            <PanelBottom className="w-3.5 h-3.5 text-[#D4B04C]" />
+            Pindah Menu ke Bawah
+          </button>
+        )}
         {onOpenInstall && !isInstalled && (
           <button
             type="button"

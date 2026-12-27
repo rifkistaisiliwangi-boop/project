@@ -106,6 +106,8 @@ export type NavTab =
   | 'uang_kas'
   | 'info'
   | 'organisasi'
+  | 'musik'
+  | 'minigame'
   | 'notifikasi'
   | 'profil';
 
@@ -628,3 +630,52 @@ export interface CashTransactionItem {
   updatedAt?: unknown;
 }
 
+export const MUSIC_CATEGORIES = [
+  'Belajar & Fokus',
+  'Sholawat & Religi',
+  'Nasyid & Akustik',
+  'Pop Indonesia',
+  'Lo-Fi & Instrumental',
+  'Internasional',
+  'Lainnya',
+];
+
+export const MUSIC_COVER_COLORS = [
+  { id: '#0F2342', label: 'Navy Kampus' },
+  { id: '#065F46', label: 'Hijau Zamrud' },
+  { id: '#9F7C1F', label: 'Emas Siliwangi' },
+  { id: '#312E81', label: 'Indigo Malam' },
+  { id: '#881337', label: 'Merah Marun' },
+  { id: '#1E293B', label: 'Slate Minimal' },
+];
+
+export interface MusicTrackItem {
+  id: string;
+  title: string;
+  artist: string;
+  sourceType?: 'youtube' | 'upload' | 'local_temp';
+  youtubeId?: string;
+  youtubeUrl?: string;
+  audioUrl?: string;
+  fileName?: string;
+  fileSizeBytes?: number;
+  addedByUid: string;
+  addedByName: string;
+  addedAtIso: string;
+}
+
+export interface MusicPlaylistItem {
+  id: string;
+  title: string;
+  description?: string;
+  coverColor: string;
+  category: string;
+  ownerUid: string;
+  ownerName: string;
+  ownerNim?: string;
+  tracks: MusicTrackItem[];
+  isCollaborative: boolean;
+  likedByUids: string[];
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}

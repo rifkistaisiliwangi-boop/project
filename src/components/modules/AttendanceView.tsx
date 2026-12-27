@@ -45,6 +45,7 @@ import {
   isSundayIso,
 } from '../../lib/indonesiaHolidays';
 import { BandungClock } from '../BandungClock';
+import { AttendanceThanksModal, type AttendanceThanksData } from '../AttendanceThanksModal';
 
 interface AttendanceViewProps {
   profile: UserProfile;
@@ -116,6 +117,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
   const [correctionReason, setCorrectionReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState('');
+  const [thanksData, setThanksData] = useState<AttendanceThanksData | null>(null);
 
   const monthCells = useMemo(() => {
     const firstDay = new Date(calYear, calMonth, 1);
@@ -366,6 +368,14 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
       setFeedback(
         `Absensi HADIR untuk ${sch.courseName} berhasil dikirim — ${punctuality.label} (${submitNow.timeStr} WIB).`
       );
+      setThanksData({
+        studentName: profile.fullName,
+        courseName: sch.courseName,
+        timeStr: submitNow.timeStr,
+        label: punctuality.label,
+        isLate: punctuality.isLate,
+        methodLabel: methodUsed === 'wajah' ? 'Verifikasi Wajah' : 'Checklist Mandiri',
+      });
       onReload();
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, 'attendance');
@@ -1492,6 +1502,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
           </div>
         </div>
       )}
+      <AttendanceThanksModal data={thanksData} onClose={() => setThanksData(null)} />
     </div>
   );
 };

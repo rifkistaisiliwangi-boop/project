@@ -12,7 +12,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { Bell, LogOut, Moon, Sun, UserCircle2 } from 'lucide-react';
-import { auth, db, logOut } from './lib/firebase';
+import { auth, completeRedirectSignIn, db, logOut } from './lib/firebase';
 import {
   CAMPUS_ASSETS,
   SUPER_ADMIN_EMAIL,
@@ -30,6 +30,7 @@ import {
   type FaceEnrollment,
   type GradeItem,
   type MaterialItem,
+  type MusicPlaylistItem,
   type NavTab,
   type NotificationItem,
   type PaymentAuditLogItem,
@@ -47,6 +48,7 @@ import {
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthGate } from './components/AuthGate';
 import { BottomNav } from './components/BottomNav';
+import { InstallAppModal, OfflineIndicator } from './components/InstallAppModal';
 import { BandungClock } from './components/BandungClock';
 import { DashboardView } from './components/modules/DashboardView';
 import { CampusConnectView } from './components/modules/CampusConnectView';
@@ -62,6 +64,9 @@ import { GradesView } from './components/modules/GradesView';
 import { CashModuleView } from './components/modules/CashModuleView';
 import { AnnouncementsView } from './components/modules/AnnouncementsView';
 import { ClassOrganizationView } from './components/modules/ClassOrganizationView';
+import { MusicView, type ActivePlaybackState } from './components/modules/MusicView';
+import { MiniGamesView } from './components/modules/MiniGamesView';
+import { NowPlayingDock } from './components/NowPlayingDock';
 import { NotificationsView } from './components/modules/NotificationsView';
 import { ProfileSettingsView } from './components/modules/ProfileSettingsView';
 import { DEFAULT_CLASS_ORG_ID } from './lib/classOrgDefaults';
@@ -139,8 +144,14 @@ export default function App() {
   const [presentations, setPresentations] = useState<PresentationItem[]>([]);
   const [statusPref, setStatusPref] = useState<StatusPreferenceItem | null>(null);
   const [classOrg, setClassOrg] = useState<ClassOrganizationData | null>(null);
+  const [musicPlaylists, setMusicPlaylists] = useState<MusicPlaylistItem[]>([]);
+  const [activePlayback, setActivePlayback] = useState<ActivePlaybackState | null>(null);
+  const [installModalOpen, setInstallModalOpen] = useState(false);
 
   useEffect(() => {
+    void completeRedirectSignIn().catch(() => {
+      // Redirect errors are handled gracefully when auth state resolves
+    });
     const unsub = onAuthStateChanged(auth, (u) => {
       setFirebaseUser(u);
       setAuthReady(true);
@@ -276,7 +287,7 @@ export default function App() {
             loadedAdmin?.adminType === 'Semua Akses'));
 
       // Shared academic & connect collections (bounded with limit)
-      const [prodiS, courseS, schS, matS, asgS, annS, grpS, presS, txS] = await Promise.all([
+      const [prodiS, courseS, schS, matS, asgS, annS, grpS, presS, txS, musicS] = await Promise.all([
         getDocs(query(collection(db, 'study_programs'), limit(50))),
         getDocs(query(collection(db, 'courses'), limit(100))),
         getDocs(query(collection(db, 'schedules'), limit(150))),
@@ -286,6 +297,7 @@ export default function App() {
         getDocs(query(collection(db, 'student_groups'), limit(100))).catch(() => null),
         getDocs(query(collection(db, 'presentations'), limit(100))).catch(() => null),
         getDocs(query(collection(db, 'cash_transactions'), limit(200))).catch(() => null),
+        getDocs(query(collection(db, 'music_playlists'), limit(100))).catch(() => null),
       ]);
 
       setStudyPrograms(prodiS.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<StudyProgram, 'id'>) })));
@@ -302,6 +314,9 @@ export default function App() {
       }
       if (txS) {
         setCashTransactions(txS.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<CashTransactionItem, 'id'>) })));
+      }
+      if (musicS) {
+        setMusicPlaylists(musicS.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<MusicPlaylistItem, 'id'>) })));
       }
 
       // Scoped queries respecting Firestore security rules
@@ -424,7 +439,13 @@ export default function App() {
           darkMode={darkMode}
           onToggleTheme={() => setDarkMode((v) => !v)}
           onProfileReady={() => void loadWorkspaceData()}
+          onOpenInstall={() => setInstallModalOpen(true)}
         />
+        <InstallAppModal
+          open={installModalOpen}
+          onClose={() => setInstallModalOpen(false)}
+        />
+        <OfflineIndicator />
       </ErrorBoundary>
     );
   }
@@ -552,7 +573,7 @@ export default function App() {
         </header>
 
         {/* Main Workspace (padded at bottom for persistent BottomNav) */}
-        <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 pb-24 max-w-[1320px] w-full mx-auto">
+        <main className={`flex-1 px-4 sm:px-6 lg:px-8 py-6 max-w-[1320px] w-full mx-auto ${activePlayback ? 'pb-40' : 'pb-24'}`}>
           {dataError && (
             <div className="mb-5 p-3.5 rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
               {dataError}
@@ -734,6 +755,18 @@ export default function App() {
                   onReload={() => void loadWorkspaceData()}
                 />
               )}
+              {activeTab === 'musik' && (
+                <MusicView
+                  profile={profile}
+                  effectiveRole={effectiveRole}
+                  playlists={musicPlaylists}
+                  playback={activePlayback}
+                  onStartPlayback={(st) => setActivePlayback(st)}
+                  onStopPlayback={() => setActivePlayback(null)}
+                  onReload={() => void loadWorkspaceData()}
+                />
+              )}
+              {activeTab === 'minigame' && <MiniGamesView />}
               {activeTab === 'notifikasi' && (
                 <NotificationsView
                   profile={profile}
@@ -756,6 +789,20 @@ export default function App() {
           )}
         </main>
 
+        {/* Persistent YouTube Music Player Dock */}
+        {activePlayback && (
+          <NowPlayingDock
+            playback={activePlayback}
+            onChangeTrack={(nextIdx) =>
+              setActivePlayback((prev) => (prev ? { ...prev, trackIndex: nextIdx } : null))
+            }
+            onToggleShuffle={() =>
+              setActivePlayback((prev) => (prev ? { ...prev, shuffle: !prev.shuffle } : null))
+            }
+            onClose={() => setActivePlayback(null)}
+          />
+        )}
+
         {/* Persistent Bottom Navigation Bar */}
         <BottomNav
           profile={profile}
@@ -769,7 +816,14 @@ export default function App() {
           }}
           onToggleTheme={() => setDarkMode((v) => !v)}
           onSignOut={() => void logOut()}
+          onOpenInstall={() => setInstallModalOpen(true)}
         />
+
+        <InstallAppModal
+          open={installModalOpen}
+          onClose={() => setInstallModalOpen(false)}
+        />
+        <OfflineIndicator />
       </div>
     </ErrorBoundary>
   );

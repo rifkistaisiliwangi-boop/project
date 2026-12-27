@@ -27,6 +27,7 @@ import {
   isSundayIso,
 } from '../../lib/indonesiaHolidays';
 import { BandungClock } from '../BandungClock';
+import { AttendanceThanksModal, type AttendanceThanksData } from '../AttendanceThanksModal';
 
 interface ScheduleViewProps {
   profile: UserProfile;
@@ -67,6 +68,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
   const [selectedCalDate, setSelectedCalDate] = useState(bandungNow.dateIso);
 
   const [submittingId, setSubmittingId] = useState<string>('');
+  const [thanksData, setThanksData] = useState<AttendanceThanksData | null>(null);
 
   const handleQuickSelfCheckIn = async (sch: ScheduleItem) => {
     setSubmittingId(sch.id);
@@ -96,6 +98,14 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
       setImportMsg(
         `Absen ${sch.courseName} tercatat HADIR — ${punctuality.label} (${submitNow.timeStr} WIB).`
       );
+      setThanksData({
+        studentName: profile.fullName,
+        courseName: sch.courseName,
+        timeStr: submitNow.timeStr,
+        label: punctuality.label,
+        isLate: punctuality.isLate,
+        methodLabel: 'Checklist Mandiri',
+      });
       onReload();
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, 'attendance');
@@ -1011,6 +1021,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
           </div>
         </div>
       )}
+      <AttendanceThanksModal data={thanksData} onClose={() => setThanksData(null)} />
     </div>
   );
 };

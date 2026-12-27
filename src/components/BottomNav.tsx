@@ -8,12 +8,15 @@ import {
   CircleDashed,
   ClipboardList,
   Database,
+  Download,
+  Gamepad2,
   Home,
   LayoutGrid,
   LogOut,
   Megaphone,
   MessageSquare,
   Moon,
+  Music2,
   ScanFace,
   ShieldCheck,
   Sun,
@@ -29,6 +32,7 @@ import {
   type UserRole,
 } from '../types/campus';
 import { roleLabelId } from '../lib/format';
+import { usePWAInstall } from '../hooks/usePWAInstall';
 
 interface BottomNavProps {
   profile: UserProfile;
@@ -39,6 +43,7 @@ interface BottomNavProps {
   onSelectTab: (tab: NavTab) => void;
   onToggleTheme: () => void;
   onSignOut: () => void;
+  onOpenInstall?: () => void;
 }
 
 interface MenuCardItem {
@@ -58,9 +63,11 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   onSelectTab,
   onToggleTheme,
   onSignOut,
+  onOpenInstall,
 }) => {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [logoError, setLogoError] = useState(false);
+  const { isInstalled } = usePWAInstall();
 
   const isAdminRole = effectiveRole === 'SUPER_ADMIN' || effectiveRole === 'ADMIN';
 
@@ -83,6 +90,8 @@ export const BottomNav: React.FC<BottomNavProps> = ({
     { id: 'uang_kas', label: 'Uang Kas', desc: 'Tagihan & bayar', icon: Wallet },
     { id: 'info', label: 'Info Kampus', desc: 'Pengumuman resmi', icon: Megaphone },
     { id: 'organisasi', label: 'Organisasi Kelas', desc: 'Organigram & PJ MK', icon: Users },
+    { id: 'musik', label: 'Musik Kampus', desc: 'Playlist & YT Music', icon: Music2 },
+    { id: 'minigame', label: 'Mini Game', desc: '10 game siap main', icon: Gamepad2 },
     { id: 'notifikasi', label: 'Notifikasi', desc: 'Pemberitahuan', icon: Bell, badge: unreadCount },
     { id: 'profil', label: 'Profil', desc: 'Akun & pengaturan', icon: UserCircle2 },
   ];
@@ -210,6 +219,36 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                     );
                   })}
                 </div>
+              </div>
+            )}
+
+            {onOpenInstall && !isInstalled && (
+              <div className="mt-5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSheetOpen(false);
+                    onOpenInstall();
+                  }}
+                  className="w-full p-3.5 rounded-xl bg-gradient-to-r from-[#0F2342] to-[#16315A] hover:from-[#16315A] hover:to-[#1d3f73] text-white flex items-center justify-between gap-3 shadow-sm transition-all text-left"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-lg bg-[#D4B04C]/20 border border-[#D4B04C]/40 flex items-center justify-center shrink-0">
+                      <Download className="w-5 h-5 text-[#D4B04C]" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold leading-tight truncate">
+                        Download Aplikasi
+                      </p>
+                      <p className="text-[11px] text-slate-200/90 truncate mt-0.5">
+                        Pasang di layar utama HP (Android / iPhone) &amp; Laptop
+                      </p>
+                    </div>
+                  </div>
+                  <span className="px-3 py-1.5 rounded-lg bg-[#D4B04C] text-[#081224] text-xs font-bold shrink-0">
+                    Instal
+                  </span>
+                </button>
               </div>
             )}
 

@@ -3,13 +3,15 @@ import {
   doc,
   getDoc,
   serverTimestamp,
-  setDoc,
   writeBatch,
 } from 'firebase/firestore';
 import {
   AlertCircle,
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
+  Download,
   GraduationCap,
   Lock,
   LogOut,
@@ -17,7 +19,14 @@ import {
   ShieldCheck,
   Sun,
 } from 'lucide-react';
-import { db, handleFirestoreError, logOut, OperationType, signInWithGoogle } from '../lib/firebase';
+import {
+  db,
+  handleFirestoreError,
+  isInAppBrowser,
+  logOut,
+  OperationType,
+  signInWithGoogle,
+} from '../lib/firebase';
 import {
   CAMPUS_ASSETS,
   DEFAULT_STUDY_PROGRAMS,
@@ -40,6 +49,7 @@ interface AuthGateProps {
   darkMode: boolean;
   onToggleTheme: () => void;
   onProfileReady: () => void;
+  onOpenInstall?: () => void;
 }
 
 export const AuthGate: React.FC<AuthGateProps> = ({
@@ -49,6 +59,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   darkMode,
   onToggleTheme,
   onProfileReady,
+  onOpenInstall,
 }) => {
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [loading, setLoading] = useState(false);
@@ -56,6 +67,8 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   const [infoMsg, setInfoMsg] = useState('');
   const [heroError, setHeroError] = useState(false);
   const [emblemError, setEmblemError] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const inApp = isInAppBrowser();
 
   // Registration form fields
   const [fullName, setFullName] = useState(
@@ -64,7 +77,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   const [nim, setNim] = useState(() => {
     if (registration?.nim) return registration.nim;
     try {
-      return sessionStorage.getItem('stai_pending_nim') ?? '';
+      return localStorage.getItem('stai_pending_nim') || sessionStorage.getItem('stai_pending_nim') || '';
     } catch {
       return '';
     }
@@ -87,6 +100,16 @@ export const AuthGate: React.FC<AuthGateProps> = ({
     }
   }, [firebaseUser?.displayName, registration?.nim, fullName, nim]);
 
+  const handleCopyCurrentUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.origin);
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 2000);
+    } catch {
+      setInfoMsg('Salin alamat website dari bilah browser Anda lalu buka di Chrome / Safari.');
+    }
+  };
+
   const handleGoogleSignIn = async (nextMode: 'login' | 'register' = 'login') => {
     setError('');
     setInfoMsg('');
@@ -97,6 +120,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
         return;
       }
       try {
+        localStorage.setItem('stai_pending_nim', cleanPreNim);
         sessionStorage.setItem('stai_pending_nim', cleanPreNim);
       } catch {
         // ignore storage errors
@@ -107,8 +131,22 @@ export const AuthGate: React.FC<AuthGateProps> = ({
       setMode(nextMode);
       await signInWithGoogle();
     } catch (err) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code)
+          : '';
       const msg = err instanceof Error ? err.message : 'Gagal masuk dengan Google.';
-      if (!msg.includes('popup-closed-by-user')) {
+      if (code.includes('disallowed-useragent') || msg.includes('disallowed_useragent')) {
+        setError(
+          'Browser bawaan aplikasi (WhatsApp/Instagram/TikTok) membatasi login Google. Klik "Salin Link" lalu buka di Google Chrome atau Safari.'
+        );
+      } else if (code.includes('unauthorized-domain')) {
+        setError(
+          'Domain ini belum diizinkan di Firebase Authentication. Tambahkan domain aplikasi ini di Authorized Domains konsol Firebase.'
+        );
+      } else if (code.includes('network-request-failed')) {
+        setError('Koneksi internet terputus. Periksa jaringan Anda lalu coba lagi.');
+      } else if (!msg.includes('popup-closed-by-user')) {
         setError(msg);
       }
     } finally {
@@ -157,9 +195,10 @@ export const AuthGate: React.FC<AuthGateProps> = ({
       const email = (firebaseUser.email ?? '').trim();
       const now = serverTimestamp();
 
-      // Update if revision requested, else atomic batch create
-      if (registration && registration.status === 'perlu_perbaikan') {
-        await setDoc(
+      // Update if revision requested or pending, else atomic batch create with immediate active access
+      if (registration && (registration.status === 'perlu_perbaikan' || registration.status === 'menunggu_persetujuan')) {
+        const batch = writeBatch(db);
+        batch.set(
           doc(db, 'student_registrations', firebaseUser.uid),
           {
             fullName: fullName.trim(),
@@ -168,11 +207,20 @@ export const AuthGate: React.FC<AuthGateProps> = ({
             semester: Number(semester),
             className: className.trim(),
             entryYear: Number(entryYear),
-            status: 'menunggu_persetujuan',
+            status: 'disetujui',
             updatedAt: now,
           },
           { merge: true }
         );
+        batch.set(
+          doc(db, 'profiles', firebaseUser.uid),
+          {
+            status: 'active',
+            updatedAt: now,
+          },
+          { merge: true }
+        );
+        await batch.commit();
       } else {
         const batch = writeBatch(db);
         if (!nimSnap.exists()) {
@@ -193,7 +241,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
           className: className.trim(),
           entryYear: Number(entryYear),
           agreedTerms: true,
-          status: 'menunggu_persetujuan',
+          status: 'disetujui',
           createdAt: now,
           updatedAt: now,
         });
@@ -208,7 +256,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
           semester: Number(semester),
           className: className.trim(),
           entryYear: Number(entryYear),
-          status: 'pending',
+          status: 'active',
           ...(firebaseUser.photoURL ? { photoUrl: firebaseUser.photoURL } : {}),
           createdAt: now,
           updatedAt: now,
@@ -217,11 +265,12 @@ export const AuthGate: React.FC<AuthGateProps> = ({
       }
 
       try {
+        localStorage.removeItem('stai_pending_nim');
         sessionStorage.removeItem('stai_pending_nim');
       } catch {
         // ignore storage errors
       }
-      setInfoMsg('Pendaftaran berhasil dikirim dan sedang menunggu persetujuan Admin.');
+      setInfoMsg('Pendaftaran berhasil! Akun Anda langsung aktif, membuka dashboard kampus...');
       onProfileReady();
     } catch (err) {
       if (err instanceof Error && err.message.includes('Missing or insufficient permissions')) {
@@ -229,6 +278,36 @@ export const AuthGate: React.FC<AuthGateProps> = ({
       } else {
         setError(err instanceof Error ? err.message : 'Gagal mengirim pendaftaran.');
       }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleActivateExistingPending = async () => {
+    if (!firebaseUser) return;
+    setLoading(true);
+    setError('');
+    try {
+      const now = serverTimestamp();
+      const batch = writeBatch(db);
+      if (registration && registration.status === 'menunggu_persetujuan') {
+        batch.set(
+          doc(db, 'student_registrations', firebaseUser.uid),
+          { status: 'disetujui', updatedAt: now },
+          { merge: true }
+        );
+      }
+      if (profile && profile.role === 'MAHASISWA' && profile.status === 'pending') {
+        batch.set(
+          doc(db, 'profiles', firebaseUser.uid),
+          { status: 'active', updatedAt: now },
+          { merge: true }
+        );
+      }
+      await batch.commit();
+      onProfileReady();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mengaktifkan akun.');
     } finally {
       setLoading(false);
     }
@@ -320,12 +399,22 @@ export const AuthGate: React.FC<AuthGateProps> = ({
             </dl>
 
             <div className="flex items-center justify-between gap-3">
-              <button
-                onClick={() => onProfileReady()}
-                className="flex-1 py-2.5 px-4 rounded-lg bg-[#0F2342] text-white text-sm font-medium hover:bg-[#16315A] transition-colors"
-              >
-                Periksa Status Terbaru
-              </button>
+              {!rejected ? (
+                <button
+                  onClick={() => void handleActivateExistingPending()}
+                  disabled={loading}
+                  className="flex-1 py-2.5 px-4 rounded-lg bg-[#0F2342] text-white text-sm font-medium hover:bg-[#16315A] transition-colors disabled:opacity-60"
+                >
+                  {loading ? 'Mengaktifkan...' : 'Masuk Langsung ke Dashboard'}
+                </button>
+              ) : (
+                <button
+                  onClick={() => onProfileReady()}
+                  className="flex-1 py-2.5 px-4 rounded-lg bg-[#0F2342] text-white text-sm font-medium hover:bg-[#16315A] transition-colors"
+                >
+                  Periksa Status Terbaru
+                </button>
+              )}
               <button
                 onClick={() => logOut()}
                 className="py-2.5 px-4 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2"
@@ -440,6 +529,16 @@ export const AuthGate: React.FC<AuthGateProps> = ({
             </span>
           </div>
           <div className="ml-auto flex items-center gap-2">
+            {onOpenInstall && (
+              <button
+                type="button"
+                onClick={onOpenInstall}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#0F2342] hover:bg-[#16315A] text-white text-xs font-semibold transition-colors"
+              >
+                <Download className="w-3.5 h-3.5 text-[#D4B04C]" />
+                Download Aplikasi
+              </button>
+            )}
             <button
               onClick={onToggleTheme}
               className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0F1A2E] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
@@ -493,6 +592,22 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                 </button>
               </div>
 
+              {inApp && (
+                <div className="mb-4 p-3 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-xs text-amber-900 dark:text-amber-200 space-y-2">
+                  <p>
+                    Anda membuka link dari browser dalam aplikasi (mis. WhatsApp/Instagram). Agar login Google berjalan lancar di semua perangkat, buka link ini di <strong>Google Chrome</strong> atau <strong>Safari</strong>.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyCurrentUrl()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-amber-600 hover:bg-amber-700 text-white font-semibold"
+                  >
+                    {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copiedLink ? 'Link Tersalin!' : 'Salin Link Aplikasi'}
+                  </button>
+                </div>
+              )}
+
               {error && (
                 <div className="mb-4 p-3 rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-sm text-red-700 dark:text-red-300 flex items-start gap-2">
                   <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
@@ -541,15 +656,25 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                 <div className="flex items-start gap-2.5">
                   <ShieldCheck className="w-4 h-4 text-[#B8922E] shrink-0 mt-0.5" />
                   <p>
-                    Sistem autentikasi menggunakan verifikasi email Google terenkripsi. Tidak ada password default atau akses tanpa verifikasi identitas.
+                    Terbuka untuk <strong>semua akun Google di perangkat apa pun</strong> (HP Android, iPhone, Tablet, maupun Laptop).
                   </p>
                 </div>
                 <div className="flex items-start gap-2.5">
-                  <Lock className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" />
+                  <Lock className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                   <p>
-                    Semua pendaftar baru otomatis mendapat status mahasiswa sementara dan harus disetujui Admin sebelum membuka dashboard akademik.
+                    Daftar dengan akun Google dan NIM Anda untuk langsung masuk ke dashboard akademik tanpa menunggu persetujuan Admin.
                   </p>
                 </div>
+                {onOpenInstall && (
+                  <button
+                    type="button"
+                    onClick={onOpenInstall}
+                    className="w-full mt-2 py-2.5 px-4 rounded-lg border border-[#0F2342]/20 dark:border-[#D4B04C]/40 bg-white dark:bg-[#0F1A2E] hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold text-[#0F2342] dark:text-[#D4B04C] flex items-center justify-center gap-2 transition-colors"
+                  >
+                    <Download className="w-4 h-4" />
+                    Download / Pasang Aplikasi di HP &amp; Laptop
+                  </button>
+                )}
               </div>
             </>
           ) : (

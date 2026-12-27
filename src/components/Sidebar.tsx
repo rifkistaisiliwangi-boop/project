@@ -6,12 +6,15 @@ import {
   Calendar,
   CalendarDays,
   ClipboardCheck,
+  Download,
   FileText,
+  Gamepad2,
   GraduationCap,
   LayoutDashboard,
   LogOut,
   Megaphone,
   Moon,
+  Music2,
   Settings,
   Shield,
   Sun,
@@ -21,6 +24,7 @@ import {
 } from 'lucide-react';
 import { CAMPUS_ASSETS, type NavTab, type UserProfile, type UserRole } from '../types/campus';
 import { getInitials, roleLabelId } from '../lib/format';
+import { usePWAInstall } from '../hooks/usePWAInstall';
 
 interface SidebarProps {
   profile: UserProfile;
@@ -35,6 +39,7 @@ interface SidebarProps {
   mobileOpen: boolean;
   onCloseMobile: () => void;
   onSignOut: () => void;
+  onOpenInstall?: () => void;
 }
 
 interface NavItem {
@@ -56,6 +61,8 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'nilai', label: 'Nilai Akademik', icon: Award, roles: ['SUPER_ADMIN', 'ADMIN', 'DOSEN', 'MAHASISWA'] },
   { id: 'uang_kas', label: 'Uang Kas', icon: Wallet, roles: ['SUPER_ADMIN', 'ADMIN', 'MAHASISWA'] },
   { id: 'info', label: 'Info Terbaru', icon: Megaphone, roles: ['SUPER_ADMIN', 'ADMIN', 'DOSEN', 'MAHASISWA'] },
+  { id: 'musik', label: 'Musik Kampus', icon: Music2, roles: ['SUPER_ADMIN', 'ADMIN', 'DOSEN', 'MAHASISWA'] },
+  { id: 'minigame', label: 'Mini Game', icon: Gamepad2, roles: ['SUPER_ADMIN', 'ADMIN', 'DOSEN', 'MAHASISWA'] },
   { id: 'notifikasi', label: 'Notifikasi', icon: Bell, roles: ['SUPER_ADMIN', 'ADMIN', 'DOSEN', 'MAHASISWA'] },
   { id: 'profil', label: 'Profil & Pengaturan', icon: Settings, roles: ['SUPER_ADMIN', 'ADMIN', 'DOSEN', 'MAHASISWA'] },
 ];
@@ -73,8 +80,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
   mobileOpen,
   onCloseMobile,
   onSignOut,
+  onOpenInstall,
 }) => {
   const [emblemErr, setEmblemErr] = useState(false);
+  const { isInstalled } = usePWAInstall();
 
   const visibleItems = NAV_ITEMS.filter((item) => item.roles.includes(effectiveRole));
 
@@ -183,6 +192,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </p>
           </div>
         </div>
+        {onOpenInstall && !isInstalled && (
+          <button
+            type="button"
+            onClick={() => {
+              onCloseMobile();
+              onOpenInstall();
+            }}
+            className="w-full py-2.5 px-3 rounded-lg bg-[#D4B04C] hover:bg-[#c5a13d] text-[#081224] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+          >
+            <Download className="w-3.5 h-3.5" />
+            Download Aplikasi
+          </button>
+        )}
         <div className="flex items-center gap-2">
           <button
             onClick={onToggleTheme}

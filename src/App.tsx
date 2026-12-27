@@ -12,7 +12,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { Bell, LogOut, Moon, Sun, UserCircle2 } from 'lucide-react';
-import { auth, completeRedirectSignIn, db, logOut } from './lib/firebase';
+import { auth, db, logOut } from './lib/firebase';
 import {
   CAMPUS_ASSETS,
   SUPER_ADMIN_EMAIL,
@@ -149,9 +149,6 @@ export default function App() {
   const [installModalOpen, setInstallModalOpen] = useState(false);
 
   useEffect(() => {
-    void completeRedirectSignIn().catch(() => {
-      // Redirect errors are handled gracefully when auth state resolves
-    });
     const unsub = onAuthStateChanged(auth, (u) => {
       setFirebaseUser(u);
       setAuthReady(true);

@@ -54,9 +54,10 @@ service cloud.firestore {
     // ---- Validation Blueprints ----
     function isValidProfile(data) {
       return data.keys().hasAll(['uid', 'email', 'fullName', 'role', 'status', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'email', 'fullName', 'role', 'adminType', 'nim', 'nidn', 'phone', 'studyProgram', 'semester', 'className', 'entryYear', 'status', 'photoUrl', 'isDemo', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'username', 'fullName', 'role', 'adminType', 'nim', 'nidn', 'phone', 'studyProgram', 'semester', 'className', 'entryYear', 'status', 'photoUrl', 'isDemo', 'createdAt', 'updatedAt'])
         && isValidId(data.uid)
         && isStr(data.email, 200) && data.email.size() >= 3
+        && isOptStr(data, 'username', 60)
         && isStr(data.fullName, 160) && data.fullName.size() >= 1
         && data.role in ['SUPER_ADMIN', 'ADMIN', 'DOSEN', 'MAHASISWA']
         && data.status in ['active', 'pending', 'inactive']
@@ -76,9 +77,10 @@ service cloud.firestore {
 
     function isValidAdmin(data) {
       return data.keys().hasAll(['uid', 'email', 'fullName', 'role', 'active', 'assignedBy', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'email', 'fullName', 'role', 'adminType', 'permissions', 'active', 'assignedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'username', 'fullName', 'role', 'adminType', 'permissions', 'active', 'assignedBy', 'createdAt', 'updatedAt'])
         && isValidId(data.uid)
         && isStr(data.email, 200)
+        && isOptStr(data, 'username', 60)
         && isStr(data.fullName, 160)
         && data.role in ['SUPER_ADMIN', 'ADMIN', 'DOSEN']
         && data.active is bool
@@ -94,6 +96,17 @@ service cloud.firestore {
         && data.keys().hasOnly(['nim', 'uid', 'createdAt'])
         && isValidId(data.nim)
         && isValidId(data.uid)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUsernameIndex(data) {
+      return data.keys().hasAll(['username', 'uid', 'email', 'fullName', 'createdAt'])
+        && data.keys().hasOnly(['username', 'uid', 'email', 'fullName', 'nim', 'createdAt'])
+        && isValidId(data.username)
+        && isValidId(data.uid)
+        && isStr(data.email, 200)
+        && isStr(data.fullName, 160)
+        && isOptStr(data, 'nim', 40)
         && data.createdAt is timestamp;
     }
 
@@ -449,6 +462,14 @@ service cloud.firestore {
       allow list: if false;
       allow create: if isValidId(nim) && isSignedIn() && isValidNimIndex(incoming()) && incoming().nim == nim && (incoming().uid == request.auth.uid || isAdmin()) && incoming().createdAt == request.time;
       allow delete: if isValidId(nim) && isAdmin();
+      allow update: if false;
+    }
+
+    match /usernames/{username} {
+      allow get: if isValidId(username) && isSignedIn();
+      allow list: if isAdmin() || isSuperAdmin();
+      allow create: if isValidId(username) && isSuperAdmin() && isValidUsernameIndex(incoming()) && incoming().username == username && incoming().createdAt == request.time;
+      allow delete: if isValidId(username) && isSuperAdmin();
       allow update: if false;
     }
 

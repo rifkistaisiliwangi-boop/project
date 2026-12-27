@@ -114,6 +114,7 @@ export type NavTab =
 export interface UserProfile {
   uid: string;
   email: string;
+  username?: string;
   fullName: string;
   role: UserRole;
   adminType?: string;
@@ -134,6 +135,7 @@ export interface UserProfile {
 export interface AdminAssignment {
   uid: string;
   email: string;
+  username?: string;
   fullName: string;
   role: 'SUPER_ADMIN' | 'ADMIN' | 'DOSEN';
   adminType?: string;
